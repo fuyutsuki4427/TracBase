@@ -16,7 +16,9 @@ export type Hit = {
   eligible: boolean
   details: { points: number; reason: string; pass: boolean }[]
 }
-export type Report = { added: number; updated: number; skipped: number; errors: string[] }
+export type Plan = { version: [number, number] | null; action: string; details: string[] }
+export type Report = { added: number; updated: number; skipped: number; errors: string[]; plans: Plan[] }
+export const platforms = ref<string[]>([])
 export const field = (key: string) => fields.find((f) => f.key === key)!
 export const groups = [...new Set(fields.map((f) => f.group))]
 export const allKeys = fields.map((f) => f.key)
@@ -50,6 +52,7 @@ export const rules = ref<Rule[]>([]),
 export const visible = ref<string[]>(
   JSON.parse(localStorage.getItem('columns') || 'null') ?? [
     'name',
+    'platform',
     'power',
     'brand',
     'drive',
@@ -65,9 +68,10 @@ export const compareKeys = ref([...allKeys]),
 export const sortKey = ref(''),
   ascending = ref(true),
   current = ref(1)
-export const exportRows = ref<Machine[]>([]),
-  exportKeys = ref<string[]>([]),
-  compareExport = ref(false)
+export type ExportScope = 'all' | 'selected' | 'filtered' | 'compare'
+export const scope = ref<ExportScope>('all')
+export const exportKeys = ref<string[]>([])
+export const compareExport = computed(() => scope.value === 'compare')
 export const pendingDelete = ref<Machine[]>([])
 export const searchBusy = ref(false)
 let timer: number,
@@ -114,7 +118,8 @@ export function resetFilters() {
   showFilters.value = false
 }
 export async function refresh(switchTo = demo.value) {
-  const [file, rows] = await invoke<[string, Machine[]]>('library', { demo: switchTo })
+  const [file, rows, names] = await invoke<[string, Machine[], string[]]>('library', { demo: switchTo })
+  platforms.value = names
   if (switchTo !== demo.value) {
     chosen.value = []
     resetFilters()
@@ -214,6 +219,7 @@ export function saveBatch(
   policy: string,
   preview: boolean,
   edit: Machine | undefined = undefined,
+  expected?: Plan['version'][],
 ) {
   return invoke<Report>('save', {
     demo: demo.value,
@@ -221,6 +227,7 @@ export function saveBatch(
     policy,
     preview,
     edit: edit ? slug(edit) : null,
+    expected: expected ?? null,
   })
 }
 export async function guard(fn: () => Promise<void>) {
@@ -239,22 +246,24 @@ export function finish(message: string) {
   open('')
   toast(message)
 }
-export function startExport(rows: Machine[], keys = allKeys, comparison = false) {
-  exportRows.value = rows
+export const exportRows = computed(() =>
+  scope.value === 'all' ? db.value : scope.value === 'filtered' ? results.value : selected.value,
+)
+export function startExport(source: ExportScope, keys = allKeys) {
+  scope.value = source
   exportKeys.value = [...keys]
-  compareExport.value = comparison
   open('export')
 }
-export async function exportFile(ids: number[], keys: string[], mode: string) {
+export async function exportFile(rows: Machine[], keys: string[], mode: ExportScope | 'template') {
   const file = await invoke<string | null>('export_sheet', {
     demo: demo.value,
-    ids,
+    selection: rows.map(slug),
     keys: ['name', ...keys.filter((k) => k !== 'name')],
     mode,
   })
   if (file) {
     if (mode === 'template') toast('模板已保存至 ' + file)
-    else finish('已导出至 ' + file)
+    else finish('已导出 ' + rows.length + ' 个机型至 ' + file)
   }
 }
 export function matchingKeys(keys: string[]) {

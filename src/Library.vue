@@ -93,7 +93,9 @@ function conditions() {
       <RefreshCw />
     </button>
     <div class="grow" />
-    <button @click="open('batch')"><FileInput />批量录入</button>
+    <button v-if="db.length" @click="startExport('all')"><Download />全部导出</button>
+    <button @click="open('increment')"><FileInput />增量导入</button>
+    <button @click="open('batch')">批量录入</button>
     <button @click="edit()" class="primary"><Plus />新增机型</button>
   </div>
   <template v-if="!db.length">
@@ -123,7 +125,7 @@ function conditions() {
     <section class="panel library">
       <div class="tools row">
         <div class="search">
-          <Search /><input v-model="q" id="search" placeholder="搜索机型、发动机、传动路线…" /><button
+          <Search /><input v-model="q" id="search" placeholder="搜索机型、平台、发动机…" /><button
             v-if="q"
             class="icon"
             @click="q = ''"
@@ -137,8 +139,8 @@ function conditions() {
         <button class="link" v-if="q || filters.length" @click="resetFilters()">重置</button>
         <div class="grow" />
         <button @click="open('columns')"><Columns3 />显示列</button>
-        <button :disabled="searchBusy || !results.length" @click="startExport(results)">
-          <Download />导出结果
+        <button :disabled="searchBusy || !results.length" @click="startExport('filtered')">
+          <Download />导出查询结果
         </button>
       </div>
       <Rules v-if="showFilters" v-model="filters"
@@ -224,7 +226,7 @@ function conditions() {
       <b>已选 {{ chosen.length }} 个机型</b><button class="link" @click="chosen = []">清空</button>
       <div class="grow" />
       <button class="dangerlink" @click="askDelete(selected)"><Trash2 />删除</button>
-      <button @click="startExport(selected)"><Download />导出所选</button>
+      <button @click="startExport('selected')"><Download />选中导出</button>
       <button class="primary" @click="page = 1" :disabled="chosen.length < 2">
         <GitCompareArrows />对比机型
       </button>

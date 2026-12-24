@@ -1,5 +1,6 @@
 [
   {"key":"name","label":"机型","group":"基础信息","unit":"","kind":"text","hint":"必填，同一型号的不同配置请加后缀"},
+  {"key":"platform","label":"平台","group":"基础信息","unit":"","kind":"text","hint":"选择已有平台或新建平台"},
   {"key":"power","label":"功率","group":"发动机","unit":"PS","kind":"number"},
   {"key":"engine","label":"发动机型号","group":"发动机","unit":"","kind":"text"},
   {"key":"brand","label":"发动机品牌","group":"发动机","unit":"","kind":"text"},

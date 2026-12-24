@@ -25,9 +25,9 @@ impl Store {
     }
 }
 #[tauri::command]
-fn library(state: State<Store>, demo: bool) -> Result<(String, Vec<Record>)> {
+fn library(state: State<Store>, demo: bool) -> Result<(String, Vec<Record>, Vec<String>)> {
     let db = state.get(demo)?;
-    Ok((state.path.clone(), db::list(&db)?))
+    Ok((state.path.clone(), db::list(&db)?, db::platforms(&db)?))
 }
 #[tauri::command]
 fn save(
@@ -37,9 +37,10 @@ fn save(
     edit: Option<(i64, i64)>,
     policy: String,
     preview: bool,
+    expected: Option<Vec<Option<(i64, i64)>>>,
 ) -> Result<db::Report> {
     let mut db = state.get(demo)?;
-    db::save(&mut db, rows, edit, &policy, preview)
+    db::save_checked(&mut db, rows, edit, &policy, preview, expected.as_deref())
 }
 #[tauri::command]
 fn remove(state: State<Store>, demo: bool, keys: Vec<(i64, i64)>) -> Result<()> {
@@ -80,7 +81,7 @@ async fn export_sheet(
     window: Window,
     state: State<'_, Store>,
     demo: bool,
-    ids: Vec<i64>,
+    selection: Vec<(i64, i64)>,
     keys: Vec<String>,
     mode: String,
 ) -> Result<Option<String>> {
@@ -88,15 +89,14 @@ async fn export_sheet(
         vec![]
     } else {
         let db = state.get(demo)?;
-        let mut all: std::collections::HashMap<_, _> =
-            db::list(&db)?.into_iter().map(|r| (r.id, r.data)).collect();
-        ids.iter()
-            .map(|id| all.remove(id).ok_or("机型已变更，请刷新"))
-            .collect::<std::result::Result<Vec<_>, _>>()?
+        db::export_rows(&db, &selection, mode == "all")?
     };
     let name = match mode.as_str() {
         "template" => "TracBase-批量录入模板.xlsx",
         "compare" => "TracBase-机型对比.xlsx",
+        "all" => "TracBase-全部机型.xlsx",
+        "selected" => "TracBase-选中机型.xlsx",
+        "filtered" => "TracBase-筛选结果.xlsx",
         _ => "TracBase-整机参数.xlsx",
     };
     let file = window

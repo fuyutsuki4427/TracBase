@@ -1,6 +1,7 @@
 [
   {
     "name": "TB-1204M",
+    "platform": "TB-M",
     "power": "120",
     "engine": "AR4-120",
     "brand": "青禾动力",
@@ -30,6 +31,7 @@
   },
   {
     "name": "TB-1604S",
+    "platform": "TB-S",
     "power": "160",
     "engine": "DF6-160",
     "brand": "云岭动力",
@@ -58,6 +60,7 @@
   },
   {
     "name": "TB-904M",
+    "platform": "TB-M",
     "power": "90",
     "engine": "TS4-90",
     "brand": "恒川动力",
@@ -86,6 +89,7 @@
   },
   {
     "name": "TB-1404S",
+    "platform": "TB-S",
     "power": "140",
     "engine": "AR6-140",
     "brand": "青禾动力",
@@ -115,6 +119,7 @@
   },
   {
     "name": "TB-1804X",
+    "platform": "TB-X",
     "power": "180",
     "engine": "DF6-180",
     "brand": "云岭动力",
@@ -144,6 +149,7 @@
   },
   {
     "name": "TB-1004M",
+    "platform": "TB-M",
     "power": "100",
     "engine": "TS4-100",
     "brand": "恒川动力",
@@ -173,6 +179,7 @@
   },
   {
     "name": "TB-754E",
+    "platform": "TB-E",
     "power": "75",
     "engine": "AR4-75",
     "brand": "青禾动力",
@@ -202,6 +209,7 @@
   },
   {
     "name": "TB-1104M",
+    "platform": "TB-M",
     "power": "110",
     "engine": "DF4-110",
     "brand": "云岭动力",
@@ -231,6 +239,7 @@
   },
   {
     "name": "TB-1304S",
+    "platform": "TB-S",
     "power": "130",
     "engine": "TS6-130",
     "brand": "恒川动力",
@@ -260,6 +269,7 @@
   },
   {
     "name": "TB-1504S",
+    "platform": "TB-S",
     "power": "150",
     "engine": "AR6-150",
     "brand": "青禾动力",
@@ -289,6 +299,7 @@
   },
   {
     "name": "TB-2004X",
+    "platform": "TB-X",
     "power": "200",
     "engine": "DF6-200",
     "brand": "云岭动力",
@@ -318,6 +329,7 @@
   },
   {
     "name": "TB-2204X",
+    "platform": "TB-X",
     "power": "220",
     "engine": "TS6-220",
     "brand": "恒川动力",
@@ -347,6 +359,7 @@
   },
   {
     "name": "TB-2404X",
+    "platform": "TB-X",
     "power": "240",
     "engine": "AR6-240",
     "brand": "青禾动力",
@@ -376,6 +389,7 @@
   },
   {
     "name": "TB-504E",
+    "platform": "TB-E",
     "power": "50",
     "engine": "DF4-50",
     "brand": "云岭动力",
@@ -405,6 +419,7 @@
   },
   {
     "name": "TB-604E",
+    "platform": "TB-E",
     "power": "60",
     "engine": "TS4-60",
     "brand": "恒川动力",
@@ -434,6 +449,7 @@
   },
   {
     "name": "TB-804E",
+    "platform": "TB-E",
     "power": "80",
     "engine": "AR4-80",
     "brand": "青禾动力",
@@ -463,6 +479,7 @@
   },
   {
     "name": "TB-954M",
+    "platform": "TB-M",
     "power": "95",
     "engine": "DF4-95",
     "brand": "云岭动力",
@@ -492,6 +509,7 @@
   },
   {
     "name": "TB-1704S",
+    "platform": "TB-S",
     "power": "170",
     "engine": "TS6-170",
     "brand": "恒川动力",

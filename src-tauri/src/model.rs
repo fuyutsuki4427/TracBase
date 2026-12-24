@@ -72,9 +72,14 @@ pub fn clean(input: &Row) -> Result<Row> {
         if v.is_empty() {
             continue;
         }
-        if v.chars().count() > if k == "name" { 128 } else { 2000 }
+        if v.chars().count()
+            > if k == "name" || k == "platform" {
+                128
+            } else {
+                2000
+            }
             || v.chars()
-                .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+                .any(|c| c.is_control() && (k == "platform" || !matches!(c, '\n' | '\r' | '\t')))
         {
             return Err(format!("{} 内容过长或有非法字符", f.label));
         }

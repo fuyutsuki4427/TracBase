@@ -53,6 +53,11 @@ import {
   slug,
   visible,
   compareKeys,
+  platforms,
+  scope,
+  results,
+  selected,
+  searchBusy,
   exportRows,
   exportKeys,
   compareExport,
@@ -67,6 +72,7 @@ const nav = [
 ] as const
 const heading: Record<string, string> = {
   batch: '批量录入',
+  increment: '增量导入',
   columns: '自定义显示列',
   params: '关注参数',
   export: '导出 Excel',
@@ -75,18 +81,53 @@ const heading: Record<string, string> = {
   library: '切换数据库',
 }
 const columns = ref<string[]>([]),
-  ids = ref<number[]>([]),
+  ids = ref(new Set<number>()),
+  creating = ref(false),
+  exportPage = ref(0),
   keyword = ref(''),
   dialog = ref<HTMLDialogElement>()
 const exportList = computed(() =>
   exportRows.value.filter((m) => m.data.name.toLowerCase().includes(keyword.value.trim().toLowerCase())),
 )
+const pageSize = 100
+const exportPageRows = computed(() =>
+  exportList.value.slice(exportPage.value * pageSize, (exportPage.value + 1) * pageSize),
+)
+watch(keyword, () => (exportPage.value = 0))
+function chooseScope(value: 'all' | 'filtered' | 'selected') {
+  scope.value = value
+  selectScope()
+}
+function selectScope() {
+  ids.value = new Set(exportRows.value.map((m) => m.id))
+  keyword.value = ''
+  exportPage.value = 0
+}
+function saveExcel() {
+  guard(() =>
+    exportFile(
+      exportRows.value.filter((m) => ids.value.has(m.id)),
+      allKeys.filter((k) => exportKeys.value.includes(k)),
+      scope.value === 'all' && ids.value.size !== db.value.length ? 'selected' : scope.value,
+    ),
+  )
+}
+let previousPlatform = ''
+function changePlatformMode() {
+  if (!creating.value) previousPlatform = draft.value.platform || ''
+  creating.value = !creating.value
+  draft.value.platform = creating.value ? '' : previousPlatform
+  nextTick(() => document.getElementById('edit-platform')?.focus())
+}
 const options = computed(() =>
   fields
     .filter((f) => f.kind === 'text' && !['name', 'note', 'source'].includes(f.key))
     .map((f) => ({
       key: f.key,
-      list: [...new Set(db.value.map((m) => m.data[f.key]).filter(Boolean))].slice(0, 300),
+      list:
+        f.key === 'platform'
+          ? platforms.value
+          : [...new Set(db.value.map((m) => m.data[f.key]).filter(Boolean))].slice(0, 300),
     })),
 )
 watch(modal, async (id) => {
@@ -96,10 +137,8 @@ watch(modal, async (id) => {
   }
   if (id === 'columns' || id === 'params')
     columns.value = [...(id === 'columns' ? visible.value : compareKeys.value)]
-  if (id === 'export') {
-    ids.value = exportRows.value.map((m) => m.id)
-    keyword.value = ''
-  }
+  if (id === 'export') selectScope()
+  if (id === 'edit') creating.value = false
   await nextTick()
   if (!dialog.value?.open) dialog.value?.showModal()
   dialog.value?.querySelectorAll('.scroll').forEach((e) => (e.scrollTop = 0))
@@ -110,6 +149,8 @@ function close() {
 }
 function save() {
   guard(async () => {
+    if (creating.value && !draft.value.platform?.trim())
+      throw Error('请填写新平台名称，或切回选择已有平台')
     const r = await saveBatch([draft.value], 'reject', false, editing.value)
     if (r.errors.length) throw Error(r.errors[0].replace(/^第 1 行 · /, ''))
     await refresh()
@@ -195,7 +236,7 @@ function applyColumns() {
         <button class="icon" title="关闭" @click="close"><X /></button>
       </div>
       <div class="error" v-if="problem">{{ problem }}</div>
-      <Batch v-if="modal === 'batch'" />
+      <Batch v-if="modal === 'batch' || modal === 'increment'" :increment="modal === 'increment'" />
       <template v-else-if="modal === 'detail' || modal === 'edit'">
         <div class="hint">
           {{
@@ -205,11 +246,35 @@ function applyColumns() {
           }}
         </div>
         <div class="scroll content grow">
-          <section v-for="g in groups.filter((g) => g !== '基础信息' || modal === 'edit')" class="entry">
+          <section v-for="g in groups" class="entry">
             <h4>{{ g }}</h4>
             <div :class="modal === 'edit' ? 'form' : 'read'">
               <template v-for="f in fields.filter((f) => f.group === g)">
-                <label v-if="modal === 'edit'"
+                <div v-if="modal === 'edit' && f.key === 'platform'" class="platform-editor">
+                  <label for="edit-platform">平台</label>
+                  <div class="row">
+                    <input
+                      id="edit-platform"
+                      v-if="creating"
+                      v-model="draft.platform"
+                      maxlength="128"
+                      placeholder="保存机型时创建，同名自动复用"
+                    />
+                    <select
+                      v-else
+                      id="edit-platform"
+                      :value="draft.platform || ''"
+                      @change="draft.platform = ($event.target as HTMLSelectElement).value"
+                    >
+                      <option value="">未指定平台</option>
+                      <option v-for="p in platforms" :value="p">{{ p }}</option>
+                    </select>
+                    <button type="button" class="link" @click="changePlatformMode">
+                      {{ creating ? '选择已有' : '+ 新建平台' }}
+                    </button>
+                  </div>
+                </div>
+                <label v-else-if="modal === 'edit'"
                   >{{ title(f) }}<b v-if="f.key === 'name'" class="bad"> *</b>
                   <textarea v-if="f.key === 'note'" rows="2" v-model="draft[f.key]" />
                   <input
@@ -221,7 +286,7 @@ function applyColumns() {
                     :maxlength="f.key === 'name' ? 128 : 2000"
                   />
                 </label>
-                <div v-else class="row datum">
+                <div v-else-if="f.key !== 'name'" class="row datum">
                   <span>{{ f.label }}</span><b :class="{ dash: !active?.data[f.key] }">{{
                     active?.data[f.key] ? active.data[f.key] + unit(f) : '—'
                   }}</b>
@@ -262,17 +327,51 @@ function applyColumns() {
         </footer>
       </template>
       <template v-else-if="modal === 'export'">
+        <div v-if="!compareExport" class="row hint">
+          <strong>导出范围</strong>
+          <button :class="{ accent: scope === 'all' }" @click="chooseScope('all')">
+            全部机型 {{ db.length }}
+          </button>
+          <button
+            :class="{ accent: scope === 'filtered' }"
+            :disabled="searchBusy || !results.length"
+            @click="chooseScope('filtered')"
+          >
+            查询结果 {{ results.length }}
+          </button>
+          <button
+            :class="{ accent: scope === 'selected' }"
+            :disabled="!selected.length"
+            @click="chooseScope('selected')"
+          >
+            已选机型 {{ selected.length }}
+          </button>
+          <span v-if="scope === 'all'">含当前搜索和筛选之外的机型</span>
+          <span v-if="scope === 'selected'">保留跨页、跨筛选的勾选</span>
+        </div>
         <div class="exportbody grow">
           <div class="scroll content">
             <div class="row">
-              <b>机型 {{ ids.length }} / {{ exportRows.length }}</b>
+              <b>已选 {{ ids.size }}</b>
               <div class="grow" />
-              <button class="link" @click="ids = exportList.map((m) => m.id)">全选当前</button
-              ><button class="link" @click="ids = []">清空</button>
+              <button class="link" @click="ids = new Set(exportList.map((m) => m.id))">
+                {{ keyword ? '仅选匹配' : '全选' }}
+              </button>
+              <button class="link" @click="ids.clear()">清空</button>
             </div>
-            <input placeholder="查找机型" v-model="keyword" /><label
-              class="inline"
-              v-for="m in exportList"
+            <input placeholder="查找机型" v-model="keyword" />
+            <div class="row" v-if="exportList.length > pageSize">
+              <button class="link" :disabled="!exportPage" @click="exportPage--">上一页</button>
+              {{ exportPage + 1 }} / {{ Math.ceil(exportList.length / pageSize) }}
+              <button
+                class="link"
+                :disabled="(exportPage + 1) * pageSize >= exportList.length"
+                @click="exportPage++"
+              >
+                下一页
+              </button>
+            </div>
+            <label class="inline" v-for="m in exportPageRows" :key="m.id"
               ><input type="checkbox" v-model="ids" :value="m.id" />{{ m.data.name }}</label
             >
           </div>
@@ -284,18 +383,10 @@ function applyColumns() {
           <button @click="close">取消</button>
           <button
             class="primary"
-            :disabled="busy || !ids.length || (compareExport && exportKeys.length < 2)"
-            @click="
-              guard(() =>
-                exportFile(
-                  exportRows.map((m) => m.id).filter((id) => ids.includes(id)),
-                  allKeys.filter((k) => exportKeys.includes(k)),
-                  compareExport ? 'compare' : 'table',
-                ),
-              )
-            "
+            :disabled="busy || !ids.size || (compareExport && exportKeys.length < 2)"
+            @click="saveExcel"
           >
-            <Download />保存 Excel
+            <Download />保存 Excel（{{ ids.size }} 台）
           </button>
         </footer>
       </template>
@@ -318,7 +409,11 @@ function applyColumns() {
             <p>
               在参数库勾选机型，进入对比页调整基准、显示差异。选型按全库计算，可载入当前筛选为必选条件。展开评分说明了解算法。推荐结果仅作方案参考，需复核实车及资料。
             </p>
-            <h4>TracBase　1.0.0</h4></template
+            <h4>平台和增量导入</h4>
+            <p>
+              在基础信息里选择已有平台或新建平台，保存机型时生效。增量导入按机型匹配，默认只填空缺。要改写已有值请选择覆盖模式，核对逐行变化后再确认。整机库的全部导出不受搜索、筛选或翻页限制。
+            </p>
+            <h4>TracBase　1.1.0</h4></template
           >
           <p v-else>切换将清空当前筛选、勾选和选型条件。</p>
         </div>

@@ -739,6 +739,7 @@ dialog.detail {
   width: 510px;
   border-radius: 14px 0 0 14px;
 }
+dialog.increment,
 dialog.batch,
 dialog.export {
   width: 94vw;
@@ -788,6 +789,33 @@ dialog.export {
   margin-top: 5px;
   color: var(--ink);
   font-size: 14px;
+}
+.platform-editor {
+  font-size: 13px;
+  color: #546861;
+  min-width: 0;
+}
+.platform-editor .row {
+  margin-top: 5px;
+}
+.platform-editor select,
+.platform-editor input {
+  flex: 1;
+  width: 0;
+  color: var(--ink);
+  font-size: 14px;
+  margin: 0;
+}
+.grid .plan {
+  min-width: 220px;
+  max-width: 300px;
+  font-size: 12px;
+  padding: 5px 10px;
+  color: #506962;
+  white-space: normal;
+}
+.plan b {
+  color: var(--green);
 }
 .form label:only-child {
   grid-column: 1/-1;

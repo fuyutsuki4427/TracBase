@@ -45,7 +45,7 @@ fn ids(k: &str, op: &str, a: &str, b: &str) -> Vec<i64> {
 }
 #[test]
 fn data_types() {
-    assert_eq!(FIELDS.len(), 28);
+    assert_eq!(FIELDS.len(), 29);
     let v =
         row(json!({"name":" T ","power":"0.00","front":"1500~1700，1400， 1600-1800","cab":" "}));
     let out = clean(&v).unwrap();
@@ -255,6 +255,114 @@ fn bulk_and_combined_query() {
     assert_eq!(filtered.len(), ranked.iter().filter(|m| m.eligible).count());
     assert!(!filtered.is_empty() && filtered.len() < all.len());
 }
+#[test]
+fn incremental_import_protects_zero_and_is_idempotent() {
+    let mut db = setup();
+    let rows = vec![
+        row(json!({"name":"a","power":"120","platform":"  TS  ","flow":"0"})),
+        row(json!({"name":"D","platform":"ts"})),
+    ];
+    let preview = db::save(&mut db, rows.clone(), None, "fill", true).unwrap();
+    assert_eq!((preview.added, preview.updated), (1, 1));
+    assert!(preview.plans[0]
+        .details
+        .iter()
+        .any(|s| s.contains("保留 0")));
+    assert!(db::platforms(&db).unwrap().is_empty());
+    let versions = preview.plans.iter().map(|p| p.version).collect::<Vec<_>>();
+    let outcome =
+        db::save_checked(&mut db, rows.clone(), None, "fill", false, Some(&versions)).unwrap();
+    assert!(outcome.errors.is_empty());
+    assert_eq!(db::platforms(&db).unwrap(), vec!["TS"]);
+    let current = db::list(&db).unwrap();
+    assert_eq!(current[0].data["platform"], "TS");
+    assert_eq!(current[3].data["name"], "A");
+    assert_eq!(current[3].data["power"], "0");
+    assert_eq!(current[3].data["flow"], "0");
+    let repeat = db::save(&mut db, rows.clone(), None, "fill", false).unwrap();
+    assert_eq!((repeat.updated, repeat.skipped), (0, 2));
+    assert_eq!(db::list(&db).unwrap()[3].rev, 2);
+    let update = db::save(&mut db, rows.clone(), None, "merge", false).unwrap();
+    assert_eq!((update.updated, update.skipped), (1, 1));
+    assert_eq!(db::list(&db).unwrap()[3].data["power"], "120");
+    assert_eq!(
+        db::save(&mut db, rows, None, "merge", false)
+            .unwrap()
+            .skipped,
+        2
+    );
+}
+
+#[test]
+fn stale_preview_rejects_entire_batch_and_new_platforms() {
+    let mut db = setup();
+    let rows = vec![
+        row(json!({"name":"D","platform":"New"})),
+        row(json!({"name":"A","power":"5"})),
+    ];
+    let preview = db::save(&mut db, rows.clone(), None, "merge", true).unwrap();
+    let expected: Vec<_> = preview.plans.iter().map(|p| p.version).collect();
+    db::save(
+        &mut db,
+        vec![row(json!({"name":"A","power":"55"}))],
+        None,
+        "merge",
+        false,
+    )
+    .unwrap();
+    let result = db::save_checked(&mut db, rows, None, "merge", false, Some(&expected)).unwrap();
+    assert_eq!(result.errors.len(), 1);
+    assert!(db::platforms(&db).unwrap().is_empty());
+    let data = db::list(&db).unwrap();
+    assert_eq!(data.len(), 3);
+    assert_eq!(data[2].data["power"], "55");
+}
+
+#[test]
+fn migrate_v1_then_reuse_platform_and_export_subsets() {
+    let mut db = setup();
+    db.execute_batch("DROP TABLE platforms; PRAGMA user_version=1;")
+        .unwrap();
+    db::migrate(&mut db).unwrap();
+    db::migrate(&mut db).unwrap();
+    assert_eq!(db::list(&db).unwrap().len(), 3);
+    assert!(db::platforms(&db).unwrap().is_empty());
+    let update = row(json!({"name":"B","platform":"P1","power":"150"}));
+    db::save(&mut db, vec![update], Some((2, 1)), "reject", false).unwrap();
+    assert_eq!(ids_from_db(&db, "P1"), [2]);
+    let all = db::export_rows(&db, &[(1, 1), (2, 2), (3, 1)], true).unwrap();
+    let selected = db::export_rows(&db, &[(3, 1), (2, 2)], false).unwrap();
+    assert!(db::export_rows(&db, &[(1, 1), (2, 2)], true).is_err());
+    assert!(db::export_rows(&db, &[(2, 1)], false).is_err());
+    assert!(db::export_rows(&db, &[(2, 2), (2, 2)], false).is_err());
+    let file = std::env::temp_dir().join(format!("TracBase-{}-scopes.xlsx", std::process::id()));
+    let keys = vec!["name".into(), "platform".into(), "power".into()];
+    excel::write(&file, &all, &keys, "all").unwrap();
+    let full = excel::read(&file).unwrap();
+    assert_eq!(full.rows.len(), 4);
+    assert_eq!(full.rows[1], ["A", "", "0"]);
+    excel::write(&file, &selected, &keys, "selected").unwrap();
+    let sheet = excel::read(&file).unwrap();
+    assert_eq!(sheet.rows.len(), 3);
+    assert_eq!(sheet.rows[1][0], "C");
+    assert_eq!(sheet.rows[2], ["B", "P1", "150"]);
+    std::fs::remove_file(file).unwrap();
+    db::remove(&mut db, vec![(2, 2)]).unwrap();
+    assert_eq!(db::platforms(&db).unwrap(), ["P1"]);
+    fn ids_from_db(db: &Connection, p: &str) -> Vec<i64> {
+        engine::search(
+            &db::list(db).unwrap(),
+            "",
+            &[rule("platform", "is", p, "", true, 1)],
+            false,
+        )
+        .unwrap()
+        .iter()
+        .map(|r| r.id)
+        .collect()
+    }
+}
+
 #[test]
 fn export_template_for_distribution() {
     if let Some(file) = std::env::var_os("TRACBASE_TEMPLATE_OUT") {

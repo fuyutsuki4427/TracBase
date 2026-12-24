@@ -35,7 +35,7 @@ function delta(k: string, value: string) {
     <button
       class="primary"
       :disabled="!rows.length || chosen.length < 2"
-      @click="startExport(selected, ['name', ...rows.map((f) => f.key)], true)"
+      @click="startExport('compare', ['name', ...rows.map((f) => f.key)])"
     >
       <Download />导出对比
     </button>

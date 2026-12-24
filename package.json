@@ -1,15 +1,14 @@
 {
   "name": "tracbase",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "tauri": "tauri",
     "test": "cargo test --manifest-path src-tauri/Cargo.toml",
-    "package": "tauri build --bundles nsis",
-    "package:offline": "tauri build --bundles nsis --config src-tauri/offline.conf.json"
+    "package": "tauri build --no-bundle"
   },
   "dependencies": {
     "@lucide/vue": "^1.96.0",
