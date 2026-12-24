@@ -1,0 +1,36 @@
+{
+  "productName": "TracBase",
+  "version": "1.0.0",
+  "identifier": "com.tracbase.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "TracBase  ·  拖拉机整机参数库",
+        "width": 1380,
+        "height": 860,
+        "minWidth": 990,
+        "minHeight": 620,
+        "center": true,
+        "preventOverflow": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "windows": {
+      "webviewInstallMode": { "type": "skip" },
+      "nsis": { "languages": ["SimpChinese"], "installMode": "currentUser" }
+    }
+  }
+}
